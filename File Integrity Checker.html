@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>File Integrity Checker — Campus Mini</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#94a3b8; --accent:#38bdf8; --good:#10b981; --bad:#ef4444;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100vh; background:linear-gradient(180deg,#071020 0%, #071827 100%);
+      color:#e6eef6; display:flex; align-items:center; justify-content:center; padding:28px;
+    }
+    .wrap{width:100%; max-width:980px}
+    header{display:flex; align-items:center; gap:16px; margin-bottom:20px}
+    header h1{font-size:20px; margin:0}
+    .grid{display:grid; grid-template-columns: 1fr 360px; gap:18px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+          border:1px solid rgba(255,255,255,0.04); padding:18px; border-radius:12px}
+    .drop{border:2px dashed rgba(255,255,255,0.04); padding:18px; border-radius:10px; text-align:center}
+    input[type="file"]{display:none}
+    .btn{display:inline-block;background:linear-gradient(90deg,var(--accent), #60a5fa); color:#04263b; padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:600; text-decoration:none}
+    .muted{color:var(--muted); font-size:13px}
+    table{width:100%; border-collapse:collapse; margin-top:10px; font-size:13px}
+    th,td{padding:8px; border-bottom:1px dashed rgba(255,255,255,0.03)}
+    .hashbox{word-break:break-all; background:rgba(255,255,255,0.02); padding:10px; border-radius:8px; font-family:monospace; font-size:13px}
+    .status{display:inline-block; padding:6px 8px; border-radius:999px; font-weight:700}
+    .good{background:rgba(16,185,129,0.12); color:var(--good)}
+    .bad{background:rgba(239,68,68,0.12); color:var(--bad)}
+    .controls{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap}
+    .small{font-size:13px; padding:6px 8px}
+    .footer{margin-top:12px; color:var(--muted); font-size:13px}
+    select, input[type="text"]{background:transparent; border:1px solid rgba(255,255,255,0.04); color:inherit; padding:8px; border-radius:8px; width:100%}
+    @media (max-width:880px){ .grid{grid-template-columns:1fr; } .card{padding:14px} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><rect rx='8' width='36' height='36' fill='%2338bdf8'/><text x='50%' y='55%' font-size='18' text-anchor='middle' font-family='Arial' fill='%23041418'>F</text></svg>" alt="logo" />
+      <div>
+        <h1>File Integrity Checker</h1>
+        <div class="muted">Compute & verify file hashes (SHA-256). Quick demo for projects/viva.</div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="drop" id="dropZone">
+          <p style="margin:0; font-weight:700">Drag & drop file(s) here</p>
+          <p class="muted" style="margin-top:6px">Or choose files manually</p>
+          <div style="margin-top:10px">
+            <label class="btn" for="fileA">Choose File A</label>
+            <input id="fileA" type="file" />
+            <label class="btn" for="fileB" style="margin-left:8px">Choose File B</label>
+            <input id="fileB" type="file" />
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:12px">
+          <div style="flex:1">
+            <label class="muted">Algorithm</label>
+            <select id="algo">
+              <option value="SHA-256">SHA-256 (recommended)</option>
+              <option value="SHA-1">SHA-1</option>
+              <option value="SHA-512">SHA-512</option>
+            </select>
+          </div>
+          <div style="width:140px">
+            <label class="muted">Chunk size</label>
+            <select id="chunk">
+              <option value="0">Auto (whole file)</option>
+              <option value="1048576">1 MB</option>
+              <option value="5242880">5 MB</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button id="computeBtn" class="btn small">Compute Hash</button>
+          <button id="compareBtn" class="small" style="background:#fff2; color:inherit; border-radius:8px">Compare Files</button>
+          <button id="exportBtn" class="small" style="background:#fff2; color:inherit; border-radius:8px">Export Hash</button>
+          <button id="clearBtn" class="small" style="background:#fff2; color:inherit; border-radius:8px">Clear</button>
+        </div>
+
+        <div style="margin-top:12px">
+          <table>
+            <thead><tr><th>File</th><th class="muted">Size</th><th class="muted">Algorithm</th><th>Hash</th></tr></thead>
+            <tbody>
+              <tr><td id="nameA">—</td><td id="sizeA" class="muted">—</td><td id="algA" class="muted">—</td><td><div id="hashA" class="hashbox">—</div></td></tr>
+              <tr><td id="nameB">—</td><td id="sizeB" class="muted">—</td><td id="algB" class="muted">—</td><td><div id="hashB" class="hashbox">—</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:12px" id="compareResult"></div>
+
+        <div class="footer">Tip: For large files you can choose chunked hashing (useful server-side). This demo uses browser Web Crypto API.</div>
+      </div>
+
+      <div class="card">
+        <div>
+          <label class="muted">Verify against known hash</label>
+          <input id="knownHash" type="text" placeholder="Paste known hash here (hex)" />
+        </div>
+
+        <div style="margin-top:10px; display:flex; gap:8px">
+          <button id="verifyWithKnown" class="btn small">Verify File A</button>
+          <button id="verifyWithKnownB" class="small" style="background:#fff2; border-radius:8px">Verify File B</button>
+        </div>
+
+        <hr style="margin:12px 0; border:none; border-top:1px solid rgba(255,255,255,0.04)">
+
+        <div>
+          <h3 style="margin:0 0 8px 0">Quick Actions</h3>
+          <div class="muted" style="margin-bottom:8px">Use these to test or demonstrate</div>
+          <div style="display:flex; gap:8px; flex-direction:column">
+            <button id="copyHashA" class="small">Copy Hash A</button>
+            <button id="downloadHashA" class="small">Download Hash A (.txt)</button>
+            <button id="copyHashB" class="small">Copy Hash B</button>
+            <button id="downloadHashB" class="small">Download Hash B (.txt)</button>
+            <button id="demoBtn" class="small" style="background:#fff2">Run demo: sample text file</button>
+          </div>
+        </div>
+
+        <hr style="margin:12px 0; border:none; border-top:1px solid rgba(255,255,255,0.04)">
+
+        <div>
+          <h3 style="margin:0 0 8px 0">How it works (for viva)</h3>
+          <ol class="muted" style="padding-left:18px; margin:0">
+            <li>Select or drag a file</li>
+            <li>Click <strong>Compute Hash</strong></li>
+            <li>Compare two files or paste a known hash to verify integrity</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(async function(){
+  // Helper functions
+  function toHex(buffer){
+    const bytes = new Uint8Array(buffer);
+    return Array.from(bytes).map(b => b.toString(16).padStart(2,'0')).join('');
+  }
+
+  function formatBytes(bytes){
+    if (bytes === 0) return '0 B';
+    const sizes = ['B','KB','MB','GB','TB'];
+    const i = Math.floor(Math.log(bytes)/Math.log(1024));
+    return (bytes/Math.pow(1024,i)).toFixed(2)+' '+sizes[i];
+  }
+
+  // DOM
+  const fileA = document.getElementById('fileA');
+  const fileB = document.getElementById('fileB');
+  const nameA = document.getElementById('nameA'), nameB = document.getElementById('nameB');
+  const sizeA = document.getElementById('sizeA'), sizeB = document.getElementById('sizeB');
+  const hashA = document.getElementById('hashA'), hashB = document.getElementById('hashB');
+  const algA = document.getElementById('algA'), algB = document.getElementById('algB');
+  const computeBtn = document.getElementById('computeBtn'), compareBtn = document.getElementById('compareBtn');
+  const exportBtn = document.getElementById('exportBtn'), clearBtn = document.getElementById('clearBtn');
+  const algoSel = document.getElementById('algo'), chunkSel = document.getElementById('chunk');
+  const dropZone = document.getElementById('dropZone'), compareResult = document.getElementById('compareResult');
+  const knownHash = document.getElementById('knownHash'), verifyWithKnown = document.getElementById('verifyWithKnown');
+  const verifyWithKnownB = document.getElementById('verifyWithKnownB');
+  const copyHashA = document.getElementById('copyHashA'), copyHashB = document.getElementById('copyHashB');
+  const downloadHashA = document.getElementById('downloadHashA'), downloadHashB = document.getElementById('downloadHashB');
+  const demoBtn = document.getElementById('demoBtn');
+
+  let lastHashA = '', lastHashB = '';
+  let selectedA = null, selectedB = null;
+
+  // Drag & drop
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.style.borderColor = '#38bdf8'; });
+  dropZone.addEventListener('dragleave', e => { e.preventDefault(); dropZone.style.borderColor = 'rgba(255,255,255,0.04)'; });
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault(); dropZone.style.borderColor = 'rgba(255,255,255,0.04)';
+    const files = Array.from(e.dataTransfer.files);
+    if(files.length) {
+      // fill A then B
+      if(!selectedA){ fileA.files = createFileList(files[0]); fileA.dispatchEvent(new Event('change')); }
+      if(files[1] && !selectedB){ fileB.files = createFileList(files[1]); fileB.dispatchEvent(new Event('change')); }
+    }
+  });
+
+  function createFileList(file){
+    // helper to programmatically set input.files (works in modern browsers)
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(file);
+    return dataTransfer.files;
+  }
+
+  fileA.addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    selectedA = f || null;
+    nameA.textContent = f ? f.name : '—';
+    sizeA.textContent = f ? formatBytes(f.size) : '—';
+    algA.textContent = algoSel.value;
+    hashA.textContent = '—';
+    lastHashA = '';
+    compareResult.innerHTML = '';
+  });
+
+  fileB.addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    selectedB = f || null;
+    nameB.textContent = f ? f.name : '—';
+    sizeB.textContent = f ? formatBytes(f.size) : '—';
+    algB.textContent = algoSel.value;
+    hashB.textContent = '—';
+    lastHashB = '';
+    compareResult.innerHTML = '';
+  });
+
+  // Demo: create a small text file and auto-fill A and B (same content)
+  demoBtn.addEventListener('click', () => {
+    const blob = new Blob(["Sample file for integrity demo: CampusSync\nTime: "+new Date().toISOString()], {type:'text/plain'});
+    fileA.files = createFileList(new File([blob], "demo-A.txt"));
+    fileA.dispatchEvent(new Event('change'));
+    fileB.files = createFileList(new File([blob], "demo-B.txt"));
+    fileB.dispatchEvent(new Event('change'));
+    setTimeout(()=> computeBtn.click(), 300);
+  });
+
+  // Compute hash
+  computeBtn.addEventListener('click', async () => {
+    compareResult.innerHTML = '';
+    const algo = algoSel.value;
+    const chunkSize = Number(chunkSel.value);
+    if (!selectedA && !selectedB) return alert('Please choose at least one file (A or B).');
+    computeBtn.disabled = true; computeBtn.textContent = 'Computing...';
+
+    if(selectedA){
+      const h = await computeFileHash(selectedA, algo, chunkSize);
+      lastHashA = h; hashA.textContent = h; algA.textContent = algo;
+    }
+    if(selectedB){
+      const h = await computeFileHash(selectedB, algo, chunkSize);
+      lastHashB = h; hashB.textContent = h; algB.textContent = algo;
+    }
+
+    computeBtn.disabled = false; computeBtn.textContent = 'Compute Hash';
+  });
+
+  // Compare
+  compareBtn.addEventListener('click', () => {
+    compareFiles();
+  });
+
+  function compareFiles(){
+    compareResult.innerHTML = '';
+    if(!lastHashA || !lastHashB){ compareResult.innerHTML = '<div class="muted">Compute both file hashes first.</div>'; return; }
+    const match = lastHashA === lastHashB;
+    const el = document.createElement('div');
+    el.className = 'status ' + (match ? 'good' : 'bad');
+    el.textContent = match ? '✔ Files match — integrity OK' : '✖ Files differ — integrity FAIL';
+    compareResult.appendChild(el);
+  }
+
+  // Verify with known hash
+  verifyWithKnown.addEventListener('click', () => {
+    const k = (knownHash.value || '').trim().toLowerCase();
+    if(!k) return alert('Paste known hash first.');
+    if(!lastHashA) return alert('Compute hash for File A first.');
+    showVerifyResult(lastHashA === k, 'A');
+  });
+  verifyWithKnownB.addEventListener('click', () => {
+    const k = (knownHash.value || '').trim().toLowerCase();
+    if(!k) return alert('Paste known hash first.');
+    if(!lastHashB) return alert('Compute hash for File B first.');
+    showVerifyResult(lastHashB === k, 'B');
+  });
+
+  function showVerifyResult(ok, which){
+    const el = document.createElement('div');
+    el.className = 'status ' + (ok ? 'good' : 'bad');
+    el.textContent = ok ? `✔ File ${which} verified (hash matches)` : `✖ File ${which} does NOT match the provided hash`;
+    compareResult.innerHTML = '';
+    compareResult.appendChild(el);
+  }
+
+  // Export / copy
+  copyHashA.addEventListener('click', () => {
+    if(!lastHashA) return alert('Compute hash for File A first.');
+    navigator.clipboard.writeText(lastHashA).then(()=> alert('Hash A copied to clipboard.'));
+  });
+  copyHashB.addEventListener('click', () => {
+    if(!lastHashB) return alert('Compute hash for File B first.');
+    navigator.clipboard.writeText(lastHashB).then(()=> alert('Hash B copied to clipboard.'));
+  });
+
+  downloadHashA.addEventListener('click', () => {
+    if(!lastHashA) return alert('Compute hash for File A first.');
+    downloadTextFile(selectedA?.name + '.sha256.txt', lastHashA);
+  });
+  downloadHashB.addEventListener('click', () => {
+    if(!lastHashB) return alert('Compute hash for File B first.');
+    downloadTextFile(selectedB?.name + '.sha256.txt', lastHashB);
+  });
+
+  exportBtn.addEventListener('click', () => {
+    if(lastHashA) downloadTextFile((selectedA?.name || 'fileA') + '.sha256.txt', lastHashA);
+    if(lastHashB) downloadTextFile((selectedB?.name || 'fileB') + '.sha256.txt', lastHashB);
+  });
+
+  clearBtn.addEventListener('click', () => {
+    selectedA = selectedB = null;
+    fileA.value = fileB.value = '';
+    nameA.textContent = nameB.textContent = '—';
+    sizeA.textContent = sizeB.textContent = '—';
+    hashA.textContent = hashB.textContent = '—';
+    algA.textContent = algB.textContent = '—';
+    lastHashA = lastHashB = '';
+    compareResult.innerHTML = '';
+    knownHash.value = '';
+  });
+
+  function downloadTextFile(filename, text){
+    const blob = new Blob([text], {type:'text/plain'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    a.remove(); URL.revokeObjectURL(url);
+  }
+
+  // Main hashing function (supports optional chunking)
+  async function computeFileHash(file, algorithm='SHA-256', chunkSize=0){
+    if(!file) return '';
+    // If chunkSize==0, read whole file at once (fast for small files)
+    if(chunkSize <= 0 || file.size <= chunkSize){
+      const buffer = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest(algorithm, buffer);
+      return toHex(digest);
+    }
+    // Chunked hashing (incremental) using SubtleCrypto not streaming natively; emulate using incremental hash via WebCrypto not built-in
+    // NOTE: Browsers don't expose incremental SHA natively; for real chunked streaming use a JS library (e.g., spark-md5 or sha.js).
+    // For demo, we will read all chunks and concatenate to compute final digest (works but uses memory similar to whole file).
+    const parts = [];
+    for(let offset=0; offset < file.size; offset += chunkSize){
+      const slice = file.slice(offset, offset + chunkSize);
+      parts.push(await slice.arrayBuffer());
+      // optional: update UI or progress
+    }
+    // concatenate parts
+    const total = new Uint8Array(parts.reduce((acc, p)=> acc + p.byteLength, 0));
+    let pos = 0;
+    for(const p of parts){
+      total.set(new Uint8Array(p), pos);
+      pos += p.byteLength;
+    }
+    const digest = await crypto.subtle.digest(algorithm, total.buffer);
+    return toHex(digest);
+  }
+
+})();
+</script>
+</body>
+</html>
